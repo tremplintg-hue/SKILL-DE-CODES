@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Animation Canvas 2D multimode</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #070b14; color: #eaf2ff; font-family: system-ui, sans-serif; }
+    main { width: min(94vw, 540px); padding: 16px; }
+    canvas { display: block; width: 100%; aspect-ratio: 9 / 16; border-radius: 16px; background: #0a101e; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button { flex: 1 1 140px; padding: 12px; border: 0; border-radius: 10px; background: #46b4ff; color: #07111f; font-weight: 700; cursor: pointer; }
+    button.secondary { background: #263652; color: #eaf2ff; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    #status { min-height: 1.5em; margin: 12px 0 0; color: #a9bad3; }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="scene" width="540" height="960" aria-label="Animation verticale"></canvas>
+    <div class="controls">
+      <button id="play">Lancer</button>
+      <button id="record" class="secondary">Enregistrer WebM</button>
+      <button id="snapshot" class="secondary">PNG</button>
+    </div>
+    <p id="status">Canvas 2D silencieux, sans dépendance externe.</p>
+  </main>
+  <script>
+    const canvas = document.getElementById("scene");
+    const context = canvas.getContext("2d");
+    const playButton = document.getElementById("play");
+    const recordButton = document.getElementById("record");
+    const snapshotButton = document.getElementById("snapshot");
+    const statusElement = document.getElementById("status");
+    const duration = 6;
+    let running = false;
+    let recorder = null;
+
+    const canRecord = Boolean(context) && typeof MediaRecorder !== "undefined" && typeof canvas.captureStream === "function";
+    recordButton.disabled = !canRecord;
+    if (!canRecord) recordButton.title = "MediaRecorder ou captureStream indisponible";
+    if (!context) {
+      playButton.disabled = true;
+      snapshotButton.disabled = true;
+      statusElement.textContent = "Canvas 2D indisponible ; ouvrir examples/fallback.svg.";
+    }
+
+    function download(blob, name) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function draw(elapsed) {
+      const width = canvas.width;
+      const height = canvas.height;
+      const progress = Math.min(1, elapsed / duration);
+      const gradient = context.createLinearGradient(0, 0, 0, height);
+      gradient.addColorStop(0, "#101d38");
+      gradient.addColorStop(1, "#070b14");
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, width, height);
+      const x = width * (0.18 + 0.64 * progress);
+      const y = height * (0.42 + 0.07 * Math.sin(progress * Math.PI * 4));
+      const radius = Math.min(width, height) * 0.16;
+      context.beginPath();
+      context.arc(x, y, radius, 0, Math.PI * 2);
+      context.fillStyle = "#46b4ff";
+      context.fill();
+      const size = Math.min(width, height) * 0.12;
+      const sx = width * (0.82 - 0.64 * progress);
+      const sy = height * (0.68 + 0.04 * Math.cos(progress * Math.PI * 4));
+      context.fillStyle = "#ffb446";
+      context.fillRect(sx, sy, size, size);
+      context.fillStyle = "#28374f";
+      context.fillRect(0, height * 0.86, width, height * 0.01);
+      context.fillStyle = "#46b4ff";
+      context.fillRect(0, height * 0.86, width * progress, height * 0.01);
+      context.fillStyle = "#eaf2ff";
+      context.font = `700 ${Math.round(width * 0.055)}px system-ui`;
+      context.textAlign = "center";
+      context.fillText("CANVAS 2D", width / 2, height * 0.14);
+      context.font = `${Math.round(width * 0.04)}px system-ui`;
+      context.fillStyle = "#a9bad3";
+      context.fillText(`${elapsed.toFixed(1)} s / ${duration} s`, width / 2, height * 0.93);
+    }
+
+    function start(withRecording) {
+      if (running || !context) return;
+      if (withRecording && !canRecord) {
+        statusElement.textContent = "Enregistrement WebM indisponible ; lancement en lecture simple.";
+        withRecording = false;
+      }
+      running = true;
+      playButton.disabled = true;
+      recordButton.disabled = true;
+      const chunks = [];
+      const started = performance.now();
+      if (withRecording) {
+        const stream = canvas.captureStream(30);
+        const candidates = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+        const mimeType = candidates.find(type => MediaRecorder.isTypeSupported(type));
+        if (!mimeType) {
+          running = false;
+          playButton.disabled = false;
+          recordButton.disabled = false;
+          statusElement.textContent = "Aucun codec WebM compatible.";
+          return;
+        }
+        recorder = new MediaRecorder(stream, { mimeType });
+        recorder.addEventListener("dataavailable", event => {
+          if (event.data.size > 0) chunks.push(event.data);
+        });
+        recorder.addEventListener("stop", () => {
+          const blob = new Blob(chunks, { type: "video/webm" });
+          download(blob, "animation.webm");
+          statusElement.textContent = `WebM créé : ${blob.size} octets.`;
+          recorder = null;
+        });
+        recorder.addEventListener("error", () => {
+          statusElement.textContent = "Erreur MediaRecorder ; les frames restent disponibles via PNG.";
+          recorder = null;
+        });
+        recorder.start();
+      }
+      function frame(now) {
+        const elapsed = Math.min(duration, (now - started) / 1000);
+        draw(elapsed);
+        if (elapsed >= duration) {
+          running = false;
+          playButton.disabled = false;
+          recordButton.disabled = !canRecord;
+          if (recorder && recorder.state !== "inactive") recorder.stop();
+          if (!recorder) statusElement.textContent = "Animation terminée.";
+          return;
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    playButton.addEventListener("click", () => start(false));
+    recordButton.addEventListener("click", () => start(true));
+    snapshotButton.addEventListener("click", () => {
+      canvas.toBlob(blob => {
+        if (blob) download(blob, "frame.png");
+      }, "image/png");
+    });
+    if (context) draw(0);
+  </script>
+</body>
+</html>
