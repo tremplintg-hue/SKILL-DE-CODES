@@ -12,6 +12,8 @@ Skill de code multimodes avec détection de l'environnement, Three.js hors ligne
 - `examples/fallback.svg` : animation SVG sans JavaScript ni dépendance.
 - `examples/blender_scene.py` : scène Blender en image fixe ou frames animées.
 - `vendor/three.min.js` : Three.js 0.152.2 avec sa licence.
+- `scripts/validate.py` : validations Python, JavaScript, SVG, assets hors ligne et PNG.
+- `.github/workflows/validate.yml` : validation GitHub Actions sur push et pull request.
 
 Exemples :
 
@@ -21,3 +23,9 @@ blender --background --python examples/blender_scene.py -- --output blender_outp
 ```
 
 Ouvrir `examples/canvas_fallback.html`, `examples/threejs_offline.html` ou `examples/fallback.svg` dans un navigateur.
+
+Validation locale et CI :
+
+```bash
+python3 scripts/validate.py
+```
