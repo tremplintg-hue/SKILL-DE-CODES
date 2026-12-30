@@ -32,14 +32,19 @@
     const playButton = document.getElementById("play");
     const recordButton = document.getElementById("record");
     const snapshotButton = document.getElementById("snapshot");
-    const status = document.getElementById("status");
+    const statusElement = document.getElementById("status");
     const duration = 6;
     let running = false;
     let recorder = null;
 
-    const canRecord = typeof MediaRecorder !== "undefined" && typeof canvas.captureStream === "function";
+    const canRecord = Boolean(context) && typeof MediaRecorder !== "undefined" && typeof canvas.captureStream === "function";
     recordButton.disabled = !canRecord;
     if (!canRecord) recordButton.title = "MediaRecorder ou captureStream indisponible";
+    if (!context) {
+      playButton.disabled = true;
+      snapshotButton.disabled = true;
+      statusElement.textContent = "Canvas 2D indisponible ; ouvrir examples/fallback.svg.";
+    }
 
     function download(blob, name) {
       const url = URL.createObjectURL(blob);
@@ -85,9 +90,9 @@
     }
 
     function start(withRecording) {
-      if (running) return;
+      if (running || !context) return;
       if (withRecording && !canRecord) {
-        status.textContent = "Enregistrement WebM indisponible ; lancement en lecture simple.";
+        statusElement.textContent = "Enregistrement WebM indisponible ; lancement en lecture simple.";
         withRecording = false;
       }
       running = true;
@@ -103,7 +108,7 @@
           running = false;
           playButton.disabled = false;
           recordButton.disabled = false;
-          status.textContent = "Aucun codec WebM compatible.";
+          statusElement.textContent = "Aucun codec WebM compatible.";
           return;
         }
         recorder = new MediaRecorder(stream, { mimeType });
@@ -113,11 +118,11 @@
         recorder.addEventListener("stop", () => {
           const blob = new Blob(chunks, { type: "video/webm" });
           download(blob, "animation.webm");
-          status.textContent = `WebM créé : ${blob.size} octets.`;
+          statusElement.textContent = `WebM créé : ${blob.size} octets.`;
           recorder = null;
         });
         recorder.addEventListener("error", () => {
-          status.textContent = "Erreur MediaRecorder ; les frames restent disponibles via PNG.";
+          statusElement.textContent = "Erreur MediaRecorder ; les frames restent disponibles via PNG.";
           recorder = null;
         });
         recorder.start();
@@ -130,7 +135,7 @@
           playButton.disabled = false;
           recordButton.disabled = !canRecord;
           if (recorder && recorder.state !== "inactive") recorder.stop();
-          if (!recorder) status.textContent = "Animation terminée.";
+          if (!recorder) statusElement.textContent = "Animation terminée.";
           return;
         }
         requestAnimationFrame(frame);
@@ -145,7 +150,7 @@
         if (blob) download(blob, "frame.png");
       }, "image/png");
     });
-    draw(0);
+    if (context) draw(0);
   </script>
 </body>
 </html>

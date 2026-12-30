@@ -1,13 +1,13 @@
 ---
 name: codes-multimodes
-description: Génère du code, des animations et des vidéos en détectant l'environnement. Propose plusieurs modes Canvas 2D, WebGL, SVG, Python et capture navigateur, avec des sorties de secours MP4, WebM, GIF, images ou HTML sans dépendre d'un service payant.
+description: Génère du code, des animations et des vidéos en détectant l'environnement. Propose Canvas 2D, Three.js hors ligne, WebGL, SVG, Python, Blender et capture navigateur, avec des sorties de secours MP4, WebM, GIF, images ou HTML sans dépendre d'un service payant.
 ---
 
 # Codes multimodes
 
 ## Principe
 
-Produire d'abord une source de code qui fonctionne, puis choisir le meilleur export possible dans l'environnement réel. Ne jamais prétendre avoir créé un MP4, un rendu WebGL ou une vidéo avec son si le test n'a pas été effectué.
+Produire d'abord une source de code qui fonctionne, puis choisir le meilleur export possible dans l'environnement réel. Ne jamais prétendre avoir créé un MP4, un rendu WebGL, un rendu Blender ou une vidéo avec son si le test n'a pas été effectué.
 
 Toujours prévoir au moins deux issues possibles : une sortie primaire et une sortie de secours. Ne jamais contourner un paywall, un DRM, une authentification ou une restriction d'accès. Utiliser uniquement les assets fournis par l'utilisateur ou des ressources dont l'utilisateur a le droit de disposer.
 
@@ -32,6 +32,7 @@ Utiliser uniquement les outils déjà disponibles. Ne pas installer de dépendan
 | Python | `python3 --version` |
 | Node.js | `node --version` |
 | FFmpeg | `ffmpeg -version` et `ffprobe -version` |
+| Blender | `blender --version` |
 | Navigateur | `chromium --version`, `chromium-browser --version`, `google-chrome --version` ou `which chromium` |
 | Modules Python | `importlib.util.find_spec` pour Pillow, numpy, cv2, imageio, moviepy, playwright et selenium |
 | Canvas 2D | `canvas.getContext("2d") !== null` |
@@ -52,7 +53,9 @@ Choisir le mode le plus simple qui remplit le besoin :
 1. HTML/Canvas 2D si un navigateur est disponible.
 2. Python et images PNG si Python est disponible.
 3. SVG/CSS si JavaScript est bloqué.
-4. Explication du code et commandes de rendu si aucun exécutant n'est disponible.
+4. Three.js hors ligne si un rendu 3D léger est nécessaire.
+5. Blender si un rendu 3D avancé est indispensable et si Blender est installé.
+6. Explication du code et commandes de rendu si aucun exécutant n'est disponible.
 
 ### Mode `html-canvas`
 
@@ -71,6 +74,8 @@ Exemple : `examples/canvas_fallback.html`.
 
 Utiliser Three.js ou WebGL uniquement si le rendu 3D est indispensable et si WebGL est détecté. Fournir dans le même fichier un repli Canvas 2D si le contexte WebGL ne peut pas être créé. Ne pas valider un rendu 3D sans test visuel ou test navigateur.
 
+Pour un fonctionnement hors ligne, charger la bibliothèque locale `vendor/three.min.js`, jamais un CDN. Exemple : `examples/threejs_offline.html`, avec repli Canvas 2D si Three.js ou WebGL est indisponible.
+
 ### Mode `svg-css`
 
 Générer une animation SVG avec CSS ou JavaScript léger lorsque Canvas, WebGL ou l'exécution de scripts sont indisponibles. Privilégier ce mode pour les logos, diagrammes, cartes simples et animations de quelques secondes.
@@ -87,6 +92,14 @@ Exemple : `examples/render_frames.py`.
 
 Si Playwright ou Selenium est déjà installé et qu'un navigateur est disponible, charger la page HTML, avancer la timeline image par image et capturer les frames. Encoder ensuite avec FFmpeg. Ne pas installer Selenium ou Playwright automatiquement.
 
+### Mode `blender-render`
+
+Si Blender est installé, utiliser `examples/blender_scene.py` pour produire une image fixe ou une suite de frames PNG. Prévoir le rendu CPU avec `--cpu` dans un environnement headless. Encoder les frames avec FFmpeg si disponible.
+
+Si Blender est absent ou si son rendu échoue, basculer vers Three.js hors ligne, Canvas 2D, SVG ou Python. Ne pas installer Blender automatiquement.
+
+Exemples et guide : `examples/blender_scene.py` et `references/blender.md`.
+
 ### Mode `manuel`
 
 Dernier recours : fournir le HTML autonome et des instructions pour l'ouvrir dans Chrome, Edge, Firefox ou Safari, puis effectuer un enregistrement d'écran avec le son si le navigateur le permet. Ne pas présenter cette méthode comme un export MP4 déjà généré.
@@ -99,7 +112,7 @@ Appliquer cette chaîne sans faux succès :
 2. **WebM** si FFmpeg ou `MediaRecorder` est disponible.
 3. **GIF** si FFmpeg, Pillow ou imageio est disponible.
 4. **APNG** si Pillow est disponible.
-5. **Suite PNG/JPEG** si la génération d'images est possible.
+5. **Suite PNG/JPEG**, y compris les frames Blender, si la génération d'images est possible.
 6. **HTML, SVG ou code source** si aucun encodeur vidéo n'est disponible.
 
 Si le format demandé est impossible, livrer le meilleur format réel avec les commandes exactes pour obtenir le format cible plus tard. Ne pas rediriger vers un service payant et ne pas simuler un fichier vidéo.
@@ -114,7 +127,7 @@ Choisir automatiquement une qualité raisonnable :
 - taille standard : `540x960`, 24 i/s ;
 - haute définition : `1080x1920`, 30 i/s seulement si les ressources sont suffisantes.
 
-Réduire la durée, le nombre de particules, la taille audio Base64 et le pixel ratio si l'environnement est limité. WebGL et WebGPU ne sont jamais obligatoires.
+Réduire la durée, le nombre de particules, la taille audio Base64 et le pixel ratio si l'environnement est limité. WebGL, WebGPU et Blender ne sont jamais obligatoires.
 
 ## 6. Audio et synchronisation
 
@@ -130,17 +143,20 @@ Réduire la durée, le nombre de particules, la taille audio Base64 et le pixel 
 1. Identifier le besoin et les assets.
 2. Détecter les outils et APIs disponibles.
 3. Choisir un mode principal et un mode de secours.
-4. Générer le code source le plus portable possible.
-5. Exécuter les vérifications syntaxiques disponibles.
-6. Produire le meilleur export réellement disponible.
-7. Vérifier que les fichiers sont non vides et lisibles avec les outils présents.
-8. Livrer source, sortie réelle, sortie de secours, commandes et limites.
+4. Piocher les blocs réutilisables dans `references/ai-toolbox.md`.
+5. Générer le code source le plus portable possible.
+6. Exécuter les vérifications syntaxiques disponibles.
+7. Produire le meilleur export réellement disponible.
+8. Vérifier que les fichiers sont non vides et lisibles avec les outils présents.
+9. Livrer source, sortie réelle, sortie de secours, commandes et limites.
 
 ## 8. Vérification minimale
 
 - Python : `python3 -m py_compile fichier.py`.
 - JavaScript externe : `node --check fichier.js`.
 - Images : vérifier leur signature PNG et leur taille non nulle.
+- SVG : analyser le XML si un parseur est disponible.
+- Blender : vérifier la syntaxe Python ; tester le rendu seulement si Blender est installé.
 - Vidéo : `ffprobe` si disponible.
 - HTML : tester dans un navigateur si un navigateur automatisé est déjà disponible.
 - Si aucun test d'exécution n'est possible, indiquer explicitement que la validation visuelle reste à faire.
